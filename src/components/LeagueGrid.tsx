@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Grid,
   Box,
   CircularProgress,
   Typography,
@@ -16,6 +17,25 @@ interface LeagueGridProps {
 }
 
 const LeagueGrid: React.FC<LeagueGridProps> = ({ leagues, isLoading, error }) => {
+  if (error) {
+    return (
+      <Paper
+        elevation={2}
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          p: 6,
+          textAlign: 'center',
+        }}
+      >
+        <Typography variant="h6" color="error">
+          Error: {error}
+        </Typography>
+      </Paper>
+    );
+  }
+
   if (isLoading) {
     return (
       <Fade in={isLoading}>
@@ -36,25 +56,6 @@ const LeagueGrid: React.FC<LeagueGridProps> = ({ leagues, isLoading, error }) =>
           </Typography>
         </Paper>
       </Fade>
-    );
-  }
-
-  if (error) {
-    return (
-      <Paper
-        elevation={2}
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          p: 6,
-          textAlign: 'center',
-        }}
-      >
-        <Typography variant="h6" color="error">
-          Error: {error}
-        </Typography>
-      </Paper>
     );
   }
 
@@ -83,26 +84,17 @@ const LeagueGrid: React.FC<LeagueGridProps> = ({ leagues, isLoading, error }) =>
   }
 
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: {
-          xs: '1fr',
-          sm: 'repeat(2, 1fr)',
-          md: 'repeat(3, 1fr)',
-          lg: 'repeat(4, 1fr)',
-        },
-        gap: 3,
-      }}
-    >
+    <Grid container spacing={3}>
       {leagues.map((league, index) => (
-        <Fade in timeout={300 + index * 50} key={league.idLeague}>
-          <Box>
-            <LeagueCard league={league} />
-          </Box>
-        </Fade>
+        <Grid key={league.idLeague} size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
+          <Fade in timeout={300 + index * 50}>
+            <Box>
+              <LeagueCard league={league} />
+            </Box>
+          </Fade>
+        </Grid>
       ))}
-    </Box>
+    </Grid>
   );
 };
 

@@ -163,6 +163,13 @@ const LeagueModal: React.FC<LeagueModalProps> = ({
                       <strong>League ID:</strong> {leagueDetails.idLeague}
                     </Typography>
                   </Box>
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <PublicIcon color="action" fontSize="small" />
+                    <Typography variant="body2">
+                      <strong>Country:</strong> {leagueDetails.strCountry}
+                    </Typography>
+                  </Box>
                 </Stack>
 
                 <Box sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: 'divider' }}>

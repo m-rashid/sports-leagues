@@ -62,6 +62,7 @@ const HomePage: React.FC = () => {
 
   return (
     <Box>
+      {/* Header */}
       <Box
         sx={{
           background: 'linear-gradient(135deg, #1976d2 0%, #1565c0 100%)',
@@ -81,23 +82,23 @@ const HomePage: React.FC = () => {
         </Container>
       </Box>
 
-      <Container maxWidth="lg" sx={{ py: 4 }} component="main" role="main">
+=      <Container maxWidth="lg" sx={{ py: 4 }} component="main" role="main">
         <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
           <Grid container spacing={2}>
-            <Grid item xs={12} md={8}>
-                <SearchBar
-                  searchTerm={searchTerm}
-                  onSearchChange={setSearchTerm}
-                  placeholder="Search leagues by name..."
-                />
-              </Grid>
-            <Grid item xs={12} md={4}>
-                <SportFilter
-                  selectedSport={selectedSport}
-                  onSportChange={setSelectedSport}
-                  sports={availableSports}
-                />
-              </Grid>
+            <Grid size={{ xs: 12, md: 8 }}>
+              <SearchBar
+                searchTerm={searchTerm}
+                onSearchChange={setSearchTerm}
+                placeholder="Search leagues by name..."
+              />
+            </Grid>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <SportFilter
+                selectedSport={selectedSport}
+                onSportChange={setSelectedSport}
+                sports={availableSports}
+              />
+            </Grid>
           </Grid>
         </Paper>
 

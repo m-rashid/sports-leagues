@@ -25,6 +25,7 @@ export interface LeagueDetails {
   strBadge?: string;
   strLogo?: string;
   strTrophy?: string;
+  strCountry?: string;
 }
 
 export interface LeagueDetailsResponse {
