@@ -1,46 +1,138 @@
-# Getting Started with Create React App
+# Sports Leagues Explorer
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A responsive React application that displays sports leagues from around the world with filtering capabilities, lazy-loaded badge thumbnails, and detailed league information modals. Built with Material UI for a modern, professional design system and React Query for efficient API caching.
 
-## Available Scripts
+## Features
 
-In the project directory, you can run:
+### Core Functionality
+- **League Display**: Shows sports leagues with the following fields:
+  - `strLeague` - League name
+  - `strSport` - Sport type
+  - `strLeagueAlternate` - Alternative league names
+- **Search Filtering**: Real-time search by league name or alternative names with search icon
+- **Sport Filtering**: Material UI Select dropdown to filter leagues by specific sport types
+- **Interactive League Details**: Click on league cards to open detailed information modals
+- **Lazy-Loaded Thumbnails**: Badge images load automatically when cards come into view. This is not very valuable for this specific use-case, but may become relevant for larger data-sets with high-resolution images.
 
-### `npm start`
+## Technology Stack
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+- **React 18** - Modern React with hooks
+- **TypeScript** - Type safety and better developer experience
+- **Material UI v7** - Complete design system and component library
+- **React Query (TanStack Query)** - Server state management and caching
+- **Emotion** - CSS-in-JS styling solution (Material UI dependency)
+- **Intersection Observer API** - Native browser API for lazy loading
+- **The Sports DB API** - External API for sports data
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+## Project Structure
 
-### `npm test`
+```
+src/
+├── components/
+│   ├── SearchBar.tsx
+│   ├── SportFilter.tsx  
+│   ├── LeagueCard.tsx
+│   ├── LeagueGrid.tsx
+│   └── LeagueModal.tsx 
+├── pages/ 
+│   └── HomePage.tsx
+├── hooks/ 
+│   ├── useDebounce.ts 
+│   ├── useLeagueDetails.ts
+│   ├── useSeasons.ts
+│   ├── useLeagueBadge.ts
+│   └── useLazyImage.ts
+├── services/
+│   └── api.ts
+├── lib/
+│   └── queryClient.ts
+├── theme/ 
+│   └── theme.ts
+├── constants/
+│   └── queryKeys.ts
+├── types/
+│   └── League.ts
+├── App.tsx
+└── index.tsx
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Getting Started
 
-### `npm run build`
+### Prerequisites
+- Node.js (version 14 or higher)
+- npm or yarn
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### Installation
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+1. Clone the repository:
+   ```bash
+   git clone <repository-url>
+   cd sports-leagues
+   ```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-### `npm run eject`
+3. Start the development server:
+   ```bash
+   npm start
+   ```
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+4. Open [http://localhost:3000](http://localhost:3000) to view the application in your browser.
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### Available Scripts
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+- `npm start` - Runs the app in development mode (with clean console output)
+- `npm test` - Launches the test runner
+- `npm run build` - Builds the app for production
+- `npm run eject` - Ejects from Create React App (one-way operation)
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+## Architecture Decisions
 
-## Learn More
+### Retry strategy
+Due to the use of the free-tier API, some of the requests are throttled after breaching the 30 transactions-per-minute limit. This causes a fallback image to be rendered in place of the actual logo, in addition to the event details not loading for throttled requests.  
+Strategies such as an exponential backoff retry strategy with longer delays and longer caching have been used in the application. A better approach would be to implement a rate-limiting mechanism such as a request queue.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+### Separation of Concerns
+- **App.tsx**: Global providers and application setup
+- **HomePage.tsx**: Main page logic and UI
+- **theme/theme.ts**: Material UI theme configuration
+- **lib/queryClient.ts**: React Query client setup
+- **constants/queryKeys.ts**: Centralized query keys and cache times
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+### File Organization
+- **Components**: Reusable UI components
+- **Pages**: Page-level components
+- **Hooks**: Custom React hooks
+- **Services**: API integration
+- **Types**: TypeScript type definitions
+- **Constants**: Application constants
+- **Theme**: UI theme configuration
+- **Lib**: Library configurations
+
+### Performance optimization
+- **Lazy loading**: Lazy loading functionality for badge thumbnails to only load cards when they come into view
+- **React Query**: Provides automatic caching, background refetching, error handling, and loading states.
+
+## AI usage
+The app was developed with some modern AI-powered development practices.
+
+### AI contributions
+
+**UX**
+- Used Figma Wireframe Designer for mockups and ideation
+
+**Code implementation**
+- Initial code scaffolding
+- Integration of Material UI when migrating from custom CSS styling.
+- Performance optimization through efficient prompting via lazy loading and debouncing
+  
+**Testing**
+- Comprehensive test suite across all components, hooks and utility functions.
+
+## Future improvements
+- Rate limiting: Due to the use of the free-tier API, some of the requests are throttled causing a fallback image to be rendered. If upgrading to the Premium version is not an option, we could include a rate limiter mechanism with a request queue to reduce the number of requests made to the API by showing appropriate feedback to the user.
+- Improved visual design: The app can become more appealing visually with better fallback handling and visual designs.
+- Cross-platform expansion: The app was built with a web-first approach and was not tested across different screen sizes.
