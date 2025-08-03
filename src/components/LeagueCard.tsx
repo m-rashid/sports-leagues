@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   Card,
   CardContent,
@@ -28,22 +28,18 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [thumbnailError, setThumbnailError] = useState(false);
   const [isUsingFallback, setIsUsingFallback] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   // Lazy loading for badge thumbnail
-  const {
-    imageRef,
-    isInView,
-    imageLoaded,
-    setImageLoaded,
-    setImageError,
-  } = useLazyImage({ threshold: 0.1, rootMargin: '100px' });
+  const { isVisible } = useLazyImage(cardRef, '', { threshold: 0.1, rootMargin: '100px' });
 
   // Use React Query to fetch league details for thumbnail and modal
   const {
     data: thumbnailData,
     isLoading: isThumbnailLoading,
     error: thumbnailFetchError
-  } = useLeagueDetailsForThumbnail(league.idLeague, isInView);
+  } = useLeagueDetailsForThumbnail(league.idLeague, isVisible);
 
   const {
     data: modalLeagueDetails,
@@ -84,15 +80,19 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
     }
   }, [thumbnailData, thumbnailUrl, loadThumbnail]);
 
+  // Reset image loaded state when thumbnail URL changes
   React.useEffect(() => {
-    if (thumbnailFetchError && isInView && !thumbnailUrl) {
+    setImageLoaded(false);
+  }, [thumbnailUrl]);
+
+  React.useEffect(() => {
+    if (thumbnailFetchError && isVisible && !thumbnailUrl) {
       console.warn(`Failed to load thumbnail for ${league.strLeague}:`, thumbnailFetchError);
       setThumbnailUrl(FALLBACK_IMAGE);
       setIsUsingFallback(true);
       setThumbnailError(true);
-      setImageError(true);
     }
-  }, [thumbnailFetchError, isInView, thumbnailUrl, league.strLeague, setImageError]);
+  }, [thumbnailFetchError, isVisible, thumbnailUrl, league.strLeague]);
 
   const handleCardClick = () => {
     setModalOpen(true);
@@ -108,9 +108,10 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
   };
 
   const handleImageError = () => {
-    setImageError(true);
     setThumbnailError(true);
     console.warn(`Failed to load badge image for ${league.strLeague}, switching to fallback`);
+
+    // Switch to fallback image
     setThumbnailUrl(FALLBACK_IMAGE);
     setIsUsingFallback(true);
   };
@@ -179,7 +180,7 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
             )}
 
             <Box
-              ref={imageRef}
+              ref={cardRef}
               sx={{
                 mt: 2,
                 display: 'flex',
@@ -189,28 +190,15 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
                 position: 'relative',
               }}
             >
-              {!isInView ? (
-                // Placeholder before coming into view
+              {(!isVisible || (isThumbnailLoading && !thumbnailUrl) || (!thumbnailUrl && !thumbnailFetchError)) ? (
+                // Placeholder before coming into view, while loading, or when no image available
                 <Skeleton
+                  data-testid="league-card-skeleton"
                   variant="rectangular"
                   width={80}
                   height={80}
                   sx={{ borderRadius: 1 }}
                 />
-              ) : isThumbnailLoading && !thumbnailUrl ? (
-                <Box
-                  sx={{
-                    width: 80,
-                    height: 80,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: 'grey.100',
-                    borderRadius: 1,
-                  }}
-                >
-                  <CircularProgress size={20} />
-                </Box>
               ) : thumbnailUrl ? (
                 <>
                   {!imageLoaded && (
@@ -256,32 +244,7 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
                     </Box>
                   </Tooltip>
                 </>
-              ) : (
-                <Box
-                  sx={{
-                    width: 80,
-                    height: 80,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: 'grey.100',
-                    borderRadius: 1,
-                    border: '2px dashed',
-                    borderColor: 'grey.300',
-                    transition: 'all 0.2s ease',
-                    '&:hover': {
-                      backgroundColor: 'grey.200',
-                      borderColor: 'primary.main',
-                    },
-                  }}
-                >
-                  <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
-                    Click for
-                    <br />
-                    details
-                  </Typography>
-                </Box>
-              )}
+              ) : null}
             </Box>
           </CardContent>
         </CardActionArea>

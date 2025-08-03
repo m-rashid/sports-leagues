@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 
 interface UseLazyImageOptions {
   threshold?: number;
@@ -6,36 +6,46 @@ interface UseLazyImageOptions {
 }
 
 interface UseLazyImageReturn {
-  imageRef: React.RefObject<HTMLDivElement>;
-  isInView: boolean;
-  imageLoaded: boolean;
-  imageError: boolean;
-  setImageLoaded: (loaded: boolean) => void;
-  setImageError: (error: boolean) => void;
+  isLoaded: boolean;
+  hasError: boolean;
+  isVisible: boolean;
 }
 
-export const useLazyImage = (options: UseLazyImageOptions = {}): UseLazyImageReturn => {
+export const useLazyImage = (
+  ref: React.RefObject<HTMLElement | null>, 
+  imageSrc: string,
+  options: UseLazyImageOptions = {}
+): UseLazyImageReturn => {
   const { threshold = 0.1, rootMargin = '50px' } = options;
-  const [isInView, setIsInView] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
-  const imageRef = useRef<HTMLDivElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    const currentRef = imageRef.current;
+    const currentRef = ref.current;
     
-    if (!currentRef || !('IntersectionObserver' in window)) {
+    if (!currentRef) {
+      return;
+    }
+
+    if (!('IntersectionObserver' in window)) {
       // Fallback for browsers without IntersectionObserver
-      setIsInView(true);
+      setIsVisible(true);
       return;
     }
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsInView(true);
-          observer.disconnect();
-        }
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.target === currentRef) {
+            if (entry.isIntersecting) {
+              setIsVisible(true);
+              observer.unobserve(currentRef);
+            } else {
+              setIsVisible(false);
+            }
+          }
+        });
       },
       {
         threshold,
@@ -48,14 +58,36 @@ export const useLazyImage = (options: UseLazyImageOptions = {}): UseLazyImageRet
     return () => {
       observer.disconnect();
     };
-  }, [threshold, rootMargin]);
+  }, [ref, threshold, rootMargin]);
+
+  useEffect(() => {
+    if (!isVisible || !imageSrc) {
+      return;
+    }
+
+    const img = new Image();
+    
+    img.onload = () => {
+      setIsLoaded(true);
+      setHasError(false);
+    };
+
+    img.onerror = () => {
+      setIsLoaded(false);
+      setHasError(true);
+    };
+    
+    img.src = imageSrc;
+
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+    };
+  }, [isVisible, imageSrc]);
 
   return {
-    imageRef: imageRef as React.RefObject<HTMLDivElement>,
-    isInView,
-    imageLoaded,
-    imageError,
-    setImageLoaded,
-    setImageError,
+    isLoaded,
+    hasError,
+    isVisible,
   };
 };

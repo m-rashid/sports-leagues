@@ -57,9 +57,12 @@ const LeagueModal: React.FC<LeagueModalProps> = ({
       BackdropProps={{
         timeout: 500,
       }}
+      aria-labelledby="league-modal-title"
+      aria-describedby="league-modal-description"
     >
       <Fade in={open}>
-        <Paper sx={modalStyle} elevation={8}>
+        <Paper sx={modalStyle} elevation={8} role="dialog">
+          {/* Header */}
           <Box
             sx={{
               display: 'flex',
@@ -70,7 +73,13 @@ const LeagueModal: React.FC<LeagueModalProps> = ({
             }}
           >
             <Box sx={{ flex: 1, mr: 2 }}>
-              <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600 }}>
+              <Typography 
+                id="league-modal-title"
+                variant="h5" 
+                component="h2" 
+                gutterBottom 
+                sx={{ fontWeight: 600 }}
+              >
                 {leagueDetails?.strLeague || 'Loading...'}
               </Typography>
               {leagueDetails?.strSport && (
@@ -85,6 +94,7 @@ const LeagueModal: React.FC<LeagueModalProps> = ({
             </Box>
             <IconButton
               onClick={onClose}
+              aria-label="close"
               sx={{
                 color: 'grey.500',
                 '&:hover': { bgcolor: 'grey.100' },
@@ -96,7 +106,7 @@ const LeagueModal: React.FC<LeagueModalProps> = ({
 
           <Divider />
 
-          <Box sx={{ p: 3 }}>
+          <Box id="league-modal-description" sx={{ p: 3 }}>
             {isLoading ? (
               <Box sx={{ textAlign: 'center', py: 4 }}>
                 <Typography variant="body1" color="text.secondary">

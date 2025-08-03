@@ -28,11 +28,11 @@ const SportFilter: React.FC<SportFilterProps> = ({
           borderRadius: 2,
         }}
       >
-        <MenuItem value="">
+        <MenuItem key="all-sports" value="">
           <em>All Sports</em>
         </MenuItem>
         {sports.map((sport) => (
-          <MenuItem key={sport} value={sport}>
+          <MenuItem key={`sport-${sport}`} value={sport}>
             {sport}
           </MenuItem>
         ))}
