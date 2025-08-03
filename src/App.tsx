@@ -1,10 +1,54 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ThemeProvider,
+  createTheme,
+  CssBaseline,
+  Container,
+  Typography,
+  Box,
+  Paper,
+  Alert,
+  Button,
+  Stack
+} from '@mui/material';
 import { League } from './types/League';
 import { apiService } from './services/api';
 import { useDebounce } from './hooks/useDebounce';
 import SearchBar from './components/SearchBar';
 import SportFilter from './components/SportsFilter';
 import LeagueGrid from './components/LeagueGrid';
+
+const theme = createTheme({
+  palette: {
+    primary: {
+      main: '#1976d2',
+    },
+    secondary: {
+      main: '#dc004e',
+    },
+    background: {
+      default: '#f5f5f5',
+    },
+  },
+  typography: {
+    h3: {
+      fontWeight: 700,
+      letterSpacing: '-0.5px',
+    },
+    h6: {
+      fontWeight: 300,
+    },
+  },
+  components: {
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+        },
+      },
+    },
+  },
+});
 
 function App() {
   const [leagues, setLeagues] = useState<League[]>([]);
@@ -57,60 +101,83 @@ function App() {
   };
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Sports Leagues Explorer</h1>
-        <p>Discover sports leagues from around the world</p>
-      </header>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Box>
+        <Box
+          sx={{
+            background: 'linear-gradient(135deg, #1976d2 0%, #1565c0 100%)',
+            color: 'white',
+            py: 4,
+            textAlign: 'center',
+            boxShadow: 2,
+          }}
+        >
+          <Container maxWidth="lg">
+            <Typography variant="h3" component="h1" gutterBottom>
+              Sports Leagues Explorer
+            </Typography>
+            <Typography variant="h6" component="p">
+              Discover sports leagues from around the world
+            </Typography>
+          </Container>
+        </Box>
 
-      <main className="app-main">
-        <div className="filters-container">
-          <div className="filter-row">
-            <div className="filter-item">
-              <SearchBar
-                searchTerm={searchTerm}
-                onSearchChange={setSearchTerm}
-                placeholder="Search leagues by name..."
-              />
-            </div>
-            <div className="filter-item">
-              <SportFilter
-                selectedSport={selectedSport}
-                onSportChange={setSelectedSport}
-                sports={availableSports}
-              />
-            </div>
-          </div>
-        </div>
+        <Container maxWidth="lg" sx={{ py: 4 }}>
+          <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
+            <Stack 
+              direction={{ xs: 'column', md: 'row' }} 
+              spacing={2}
+              alignItems="stretch"
+            >
+              <Box sx={{ flex: 2 }}>
+                <SearchBar
+                  searchTerm={searchTerm}
+                  onSearchChange={setSearchTerm}
+                  placeholder="Search leagues by name..."
+                />
+              </Box>
+              <Box sx={{ flex: 1 }}>
+                <SportFilter
+                  selectedSport={selectedSport}
+                  onSportChange={setSelectedSport}
+                  sports={availableSports}
+                />
+              </Box>
+            </Stack>
+          </Paper>
 
-        <div className="results-info">
           {!isLoading && !error && (
-            <p>
-              Showing {filteredLeagues.length} of {leagues.length} leagues
-              {debouncedSearchTerm && ` matching "${debouncedSearchTerm}"`}
-              {selectedSport && ` in ${selectedSport}`}
-            </p>
+            <Box sx={{ textAlign: 'center', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                Showing {filteredLeagues.length} of {leagues.length} leagues
+                {debouncedSearchTerm && ` matching "${debouncedSearchTerm}"`}
+                {selectedSport && ` in ${selectedSport}`}
+              </Typography>
+            </Box>
           )}
-        </div>
 
-        {error && (
-          <div className="error-container">
-            <p>Error: {error}</p>
-            <button onClick={handleRetry} className="retry-button">
-              Try Again
-            </button>
-          </div>
-        )}
+          {error && (
+            <Paper elevation={2} sx={{ p: 4, textAlign: 'center' }}>
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {error}
+              </Alert>
+              <Button variant="contained" onClick={handleRetry}>
+                Try Again
+              </Button>
+            </Paper>
+          )}
 
-        {!error && (
-          <LeagueGrid
-            leagues={filteredLeagues}
-            isLoading={isLoading}
-            error={null}
-          />
-        )}
-      </main>
-    </div>
+          {!error && (
+            <LeagueGrid
+              leagues={filteredLeagues}
+              isLoading={isLoading}
+              error={null}
+            />
+          )}
+        </Container>
+      </Box>
+    </ThemeProvider>
   );
 }
 

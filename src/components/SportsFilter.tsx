@@ -1,4 +1,5 @@
 import React from 'react';
+import { FormControl, InputLabel, Select, MenuItem, SelectChangeEvent } from '@mui/material';
 
 interface SportFilterProps {
   selectedSport: string;
@@ -11,21 +12,32 @@ const SportFilter: React.FC<SportFilterProps> = ({
   onSportChange, 
   sports 
 }) => {
+  const handleChange = (event: SelectChangeEvent) => {
+    onSportChange(event.target.value);
+  };
+
   return (
-    <div className="sport-filter">
-      <select
+    <FormControl fullWidth variant="outlined">
+      <InputLabel id="sport-filter-label">Filter by Sport</InputLabel>
+      <Select
+        labelId="sport-filter-label"
         value={selectedSport}
-        onChange={(e) => onSportChange(e.target.value)}
-        className="sport-select"
+        onChange={handleChange}
+        label="Filter by Sport"
+        sx={{
+          borderRadius: 2,
+        }}
       >
-        <option value="">All Sports</option>
+        <MenuItem value="">
+          <em>All Sports</em>
+        </MenuItem>
         {sports.map((sport) => (
-          <option key={sport} value={sport}>
+          <MenuItem key={sport} value={sport}>
             {sport}
-          </option>
+          </MenuItem>
         ))}
-      </select>
-    </div>
+      </Select>
+    </FormControl>
   );
 };
 
