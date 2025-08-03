@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { League } from './types/League';
 import { apiService } from './services/api';
+import { useDebounce } from './hooks/useDebounce';
 import SearchBar from './components/SearchBar';
 import SportFilter from './components/SportsFilter';
 import LeagueGrid from './components/LeagueGrid';
-import './App.css';
 
 function App() {
   const [leagues, setLeagues] = useState<League[]>([]);
@@ -13,15 +13,20 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSport, setSelectedSport] = useState('');
 
+  // Debounce search term to avoid excessive filtering
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
   // Fetch leagues on component mount
   useEffect(() => {
     const fetchLeagues = async () => {
       try {
         setIsLoading(true);
+        setError(null);
         const response = await apiService.getAllLeagues();
         setLeagues(response.leagues || []);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to fetch leagues');
+        console.error('Error fetching leagues:', err);
       } finally {
         setIsLoading(false);
       }
@@ -30,24 +35,26 @@ function App() {
     fetchLeagues();
   }, []);
 
-  // Get unique sports for the filter dropdown
   const availableSports = useMemo(() => {
     const sports = leagues.map(league => league.strSport);
     return Array.from(new Set(sports)).sort();
   }, [leagues]);
 
-  // Filter leagues based on search term and selected sport
   const filteredLeagues = useMemo(() => {
     return leagues.filter(league => {
-      const matchesSearch = searchTerm === '' || 
-        league.strLeague.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (league.strLeagueAlternate && league.strLeagueAlternate.toLowerCase().includes(searchTerm.toLowerCase()));
+      const matchesSearch = debouncedSearchTerm === '' || 
+        league.strLeague.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        (league.strLeagueAlternate && league.strLeagueAlternate.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
       
       const matchesSport = selectedSport === '' || league.strSport === selectedSport;
       
       return matchesSearch && matchesSport;
     });
-  }, [leagues, searchTerm, selectedSport]);
+  }, [leagues, debouncedSearchTerm, selectedSport]);
+
+  const handleRetry = () => {
+    window.location.reload();
+  };
 
   return (
     <div className="app">
@@ -80,17 +87,28 @@ function App() {
           {!isLoading && !error && (
             <p>
               Showing {filteredLeagues.length} of {leagues.length} leagues
-              {searchTerm && ` matching "${searchTerm}"`}
+              {debouncedSearchTerm && ` matching "${debouncedSearchTerm}"`}
               {selectedSport && ` in ${selectedSport}`}
             </p>
           )}
         </div>
 
-        <LeagueGrid
-          leagues={filteredLeagues}
-          isLoading={isLoading}
-          error={error}
-        />
+        {error && (
+          <div className="error-container">
+            <p>Error: {error}</p>
+            <button onClick={handleRetry} className="retry-button">
+              Try Again
+            </button>
+          </div>
+        )}
+
+        {!error && (
+          <LeagueGrid
+            leagues={filteredLeagues}
+            isLoading={isLoading}
+            error={null}
+          />
+        )}
       </main>
     </div>
   );

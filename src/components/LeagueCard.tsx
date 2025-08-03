@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { League } from '../types/League';
-import { apiService } from '../services/api';
+import { useLeagueBadge } from '../hooks/useLeagueBadge';
 import './LeagueCard.css';
 
 interface LeagueCardProps {
@@ -8,29 +8,15 @@ interface LeagueCardProps {
 }
 
 const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
-  const [badgeUrl, setBadgeUrl] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { badgeUrl, isLoading, error, loadBadge } = useLeagueBadge(league.idLeague);
 
-  const handleCardClick = async () => {
-    if (badgeUrl || isLoading) return;
+  const handleCardClick = () => {
+    loadBadge();
+  };
 
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const response = await apiService.getLeagueDetails(league.idLeague);
-      if (response.leagues && response.leagues.length > 0) {
-        const leagueDetails = response.leagues[0];
-        const imageUrl = leagueDetails.strBadge || leagueDetails.strLogo || leagueDetails.strTrophy;
-        setBadgeUrl(imageUrl || null);
-      }
-    } catch (err) {
-      setError('Failed to load badge');
-      console.error('Error fetching league details:', err);
-    } finally {
-      setIsLoading(false);
-    }
+  const handleImageError = () => {
+    // Image failed to load, we could set a fallback here if needed
+    console.warn(`Failed to load badge for ${league.strLeague}`);
   };
 
   return (
@@ -43,21 +29,30 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
         )}
         
         {isLoading && (
-          <div className="badge-loading">Loading badge...</div>
+          <div className="badge-loading">
+            <div className="loading-spinner-small"></div>
+            <span>Loading badge...</span>
+          </div>
         )}
         
-        {error && (
+        {error && !isLoading && (
           <div className="badge-error">{error}</div>
         )}
         
-        {badgeUrl && (
+        {badgeUrl && !isLoading && (
           <div className="badge-container">
             <img 
               src={badgeUrl} 
               alt={`${league.strLeague} badge`}
               className="league-badge"
-              onError={() => setBadgeUrl(null)}
+              onError={handleImageError}
             />
+          </div>
+        )}
+
+        {!badgeUrl && !isLoading && !error && (
+          <div className="badge-placeholder">
+            <span>Click to load badge</span>
           </div>
         )}
       </div>
