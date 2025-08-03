@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   Card,
   CardContent,
@@ -8,11 +8,12 @@ import {
   Chip,
   CircularProgress,
   Skeleton,
-  Fade
+  Fade,
+  Tooltip
 } from '@mui/material';
-import { SportsBaseball as SportsIcon } from '@mui/icons-material';
-import { League, LeagueDetails } from '../types/League';
-import { apiService } from '../services/api';
+import { SportsBaseball as SportsIcon, Warning as WarningIcon } from '@mui/icons-material';
+import { League } from '../types/League';
+import { useLeagueDetails, useLeagueDetailsForThumbnail } from '../hooks/useLeagueDetails';
 import { useLazyImage } from '../hooks/useLazyImage';
 import LeagueModal from './LeagueModal';
 
@@ -20,62 +21,82 @@ interface LeagueCardProps {
   league: League;
 }
 
+const FALLBACK_IMAGE = '/generic-league.svg';
+
 const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
   const [modalOpen, setModalOpen] = useState(false);
-  const [leagueDetails, setLeagueDetails] = useState<LeagueDetails | null>(null);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [thumbnailError, setThumbnailError] = useState(false);
+  const [isUsingFallback, setIsUsingFallback] = useState(false);
 
   // Lazy loading for badge thumbnail
   const {
     imageRef,
     isInView,
     imageLoaded,
-    imageError,
     setImageLoaded,
     setImageError,
   } = useLazyImage({ threshold: 0.1, rootMargin: '100px' });
 
-  const loadThumbnail = useCallback(async () => {
-    try {
-      const response = await apiService.getLeagueDetails(league.idLeague);
-      if (response.leagues && response.leagues.length > 0) {
-        const details = response.leagues[0];
-        const imageUrl = details.strBadge || details.strLogo || details.strTrophy;
-        setThumbnailUrl(imageUrl || null);
-        // Cache the details for modal use
-        setLeagueDetails(details);
-      }
-    } catch (err) {
-      console.warn(`Failed to load thumbnail for ${league.strLeague}:`, err);
-      setImageError(true);
-    }
-  }, [league.idLeague, league.strLeague, setImageError]);
+  // Use React Query to fetch league details for thumbnail and modal
+  const {
+    data: thumbnailData,
+    isLoading: isThumbnailLoading,
+    error: thumbnailFetchError
+  } = useLeagueDetailsForThumbnail(league.idLeague, isInView);
 
-  // Load thumbnail when component comes into view
-  useEffect(() => {
-    if (isInView && !thumbnailUrl && !leagueDetails) {
+  const {
+    data: modalLeagueDetails,
+    isLoading: isModalLoading
+  } = useLeagueDetails(league.idLeague, modalOpen);
+
+  const loadThumbnail = useCallback(async () => {
+    if (!thumbnailData) return;
+
+    const { thumbnailUrl: imageUrl } = thumbnailData;
+
+    if (imageUrl) {
+      const img = new Image();
+      img.onload = () => {
+        setThumbnailUrl(imageUrl);
+        setIsUsingFallback(false);
+        setThumbnailError(false);
+      };
+      img.onerror = () => {
+        console.warn(`Image failed to load for ${league.strLeague}, using fallback`);
+        setThumbnailUrl(FALLBACK_IMAGE);
+        setIsUsingFallback(true);
+        setThumbnailError(true);
+      };
+      img.src = `${imageUrl}/small`;
+    } else {
+      // No image URL available, use fallback
+      setThumbnailUrl(FALLBACK_IMAGE);
+      setIsUsingFallback(true);
+      setThumbnailError(false);
+    }
+  }, [thumbnailData, league.strLeague]);
+
+  // Load thumbnail when data is available
+  React.useEffect(() => {
+    if (thumbnailData && !thumbnailUrl) {
       loadThumbnail();
     }
-  }, [isInView, thumbnailUrl, leagueDetails, loadThumbnail]);
+  }, [thumbnailData, thumbnailUrl, loadThumbnail]);
 
-  const handleCardClick = async () => {
-    setModalOpen(true);
-    
-    if (!leagueDetails && !isLoadingDetails) {
-      setIsLoadingDetails(true);
-
-      try {
-        const response = await apiService.getLeagueDetails(league.idLeague);
-        if (response.leagues && response.leagues.length > 0) {
-          setLeagueDetails(response.leagues[0]);
-        }
-      } catch (err) {
-        console.error('Error fetching league details:', err);
-      } finally {
-        setIsLoadingDetails(false);
-      }
+  React.useEffect(() => {
+    if (thumbnailFetchError && isInView && !thumbnailUrl) {
+      console.warn(`Failed to load thumbnail for ${league.strLeague}:`, thumbnailFetchError);
+      setThumbnailUrl(FALLBACK_IMAGE);
+      setIsUsingFallback(true);
+      setThumbnailError(true);
+      setImageError(true);
     }
+  }, [thumbnailFetchError, isInView, thumbnailUrl, league.strLeague, setImageError]);
+
+  const handleCardClick = () => {
+    setModalOpen(true);
+    // React Query will automatically fetch the data when modalOpen becomes true
   };
 
   const handleCloseModal = () => {
@@ -88,7 +109,10 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
 
   const handleImageError = () => {
     setImageError(true);
-    console.warn(`Failed to load badge image for ${league.strLeague}`);
+    setThumbnailError(true);
+    console.warn(`Failed to load badge image for ${league.strLeague}, switching to fallback`);
+    setThumbnailUrl(FALLBACK_IMAGE);
+    setIsUsingFallback(true);
   };
 
   return (
@@ -173,7 +197,21 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
                   height={80}
                   sx={{ borderRadius: 1 }}
                 />
-              ) : thumbnailUrl && !imageError ? (
+              ) : isThumbnailLoading && !thumbnailUrl ? (
+                <Box
+                  sx={{
+                    width: 80,
+                    height: 80,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'grey.100',
+                    borderRadius: 1,
+                  }}
+                >
+                  <CircularProgress size={20} />
+                </Box>
+              ) : thumbnailUrl ? (
                 <>
                   {!imageLoaded && (
                     <Box
@@ -187,28 +225,36 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
                       <CircularProgress size={20} />
                     </Box>
                   )}
-                  <Fade in={imageLoaded} timeout={300}>
-                    <Box
-                      component="img"
-                      src={thumbnailUrl}
-                      alt={`${league.strLeague} badge`}
-                      onLoad={handleImageLoad}
-                      onError={handleImageError}
-                      sx={{
-                        maxWidth: 80,
-                        maxHeight: 80,
-                        width: 'auto',
-                        height: 'auto',
-                        objectFit: 'contain',
-                        borderRadius: 1,
-                        transition: 'transform 0.2s ease',
-                        opacity: imageLoaded ? 1 : 0,
-                        '&:hover': {
-                          transform: 'scale(1.05)',
-                        },
-                      }}
-                    />
-                  </Fade>
+                  <Tooltip
+                    title={isUsingFallback ? "Generic league badge (original image unavailable)" : `${league.strLeague} badge`}
+                    arrow
+                  >
+                    <Box sx={{ position: 'relative' }}>
+                      <Fade in={imageLoaded} timeout={300}>
+                        <Box
+                          component="img"
+                          src={thumbnailUrl}
+                          alt={`${league.strLeague} badge`}
+                          onLoad={handleImageLoad}
+                          onError={handleImageError}
+                          sx={{
+                            maxWidth: 80,
+                            maxHeight: 80,
+                            width: 'auto',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            borderRadius: 1,
+                            transition: 'transform 0.2s ease',
+                            opacity: imageLoaded ? 1 : 0,
+                            filter: isUsingFallback ? 'grayscale(0.2)' : 'none',
+                            '&:hover': {
+                              transform: 'scale(1.05)',
+                            },
+                          }}
+                        />
+                      </Fade>
+                    </Box>
+                  </Tooltip>
                 </>
               ) : (
                 <Box
@@ -244,8 +290,8 @@ const LeagueCard: React.FC<LeagueCardProps> = ({ league }) => {
       <LeagueModal
         open={modalOpen}
         onClose={handleCloseModal}
-        leagueDetails={leagueDetails}
-        isLoading={isLoadingDetails}
+        leagueDetails={modalLeagueDetails || null}
+        isLoading={isModalLoading}
       />
     </>
   );

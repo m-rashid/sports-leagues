@@ -6,18 +6,23 @@ interface UseLeagueBadgeReturn {
   isLoading: boolean;
   error: string | null;
   loadBadge: () => Promise<void>;
+  hasFallback: boolean;
 }
+
+const FALLBACK_IMAGE = '/generic-league.svg';
 
 export const useLeagueBadge = (leagueId: string): UseLeagueBadgeReturn => {
   const [badgeUrl, setBadgeUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasFallback, setHasFallback] = useState(false);
 
   const loadBadge = useCallback(async () => {
     if (badgeUrl || isLoading) return; // Don't fetch if already loaded or loading
 
     setIsLoading(true);
     setError(null);
+    setHasFallback(false);
 
     try {
       const response = await apiService.getLeagueDetails(leagueId);
@@ -25,17 +30,39 @@ export const useLeagueBadge = (leagueId: string): UseLeagueBadgeReturn => {
         const leagueDetails = response.leagues[0];
         // Try badge first, then logo, then trophy as fallback
         const imageUrl = leagueDetails.strBadge || leagueDetails.strLogo || leagueDetails.strTrophy;
-        setBadgeUrl(imageUrl || null);
         
-        if (!imageUrl) {
-          setError('No badge available');
+        if (imageUrl) {
+          // Test if the image URL is accessible
+          const img = new Image();
+          img.onload = () => {
+            setBadgeUrl(imageUrl);
+            setHasFallback(false);
+          };
+          img.onerror = () => {
+            console.warn(`Image failed to load for league ${leagueId}, using fallback`);
+            setBadgeUrl(FALLBACK_IMAGE);
+            setHasFallback(true);
+            setError('Image failed to load, showing generic badge');
+          };
+          img.src = imageUrl;
+        } else {
+          // No image URL available, use fallback
+          setBadgeUrl(FALLBACK_IMAGE);
+          setHasFallback(true);
+          setError('No badge available, showing generic badge');
         }
       } else {
-        setError('League details not found');
+        // No league details found, use fallback
+        setBadgeUrl(FALLBACK_IMAGE);
+        setHasFallback(true);
+        setError('League details not found, showing generic badge');
       }
     } catch (err) {
-      setError('Failed to load badge');
-      console.error('Error fetching league details:', err);
+      // API call failed, use fallback
+      console.warn(`Failed to load badge for league ${leagueId}:`, err);
+      setBadgeUrl(FALLBACK_IMAGE);
+      setHasFallback(true);
+      setError('Failed to load badge, showing generic badge');
     } finally {
       setIsLoading(false);
     }
@@ -45,6 +72,7 @@ export const useLeagueBadge = (leagueId: string): UseLeagueBadgeReturn => {
     badgeUrl,
     isLoading,
     error,
-    loadBadge
+    loadBadge,
+    hasFallback
   };
 };

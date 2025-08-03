@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ThemeProvider,
   createTheme,
@@ -7,11 +7,12 @@ import {
   Typography,
   Box,
   Paper,
+  Grid,
   Alert,
-  Button,
-  Stack
+  Button
 } from '@mui/material';
-import { League } from './types/League';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { apiService } from './services/api';
 import { useDebounce } from './hooks/useDebounce';
 import SearchBar from './components/SearchBar';
@@ -50,34 +51,37 @@ const theme = createTheme({
   },
 });
 
-function App() {
-  const [leagues, setLeagues] = useState<League[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
+      retry: 3,
+      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+    },
+  },
+});
+
+function SportsApp() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSport, setSelectedSport] = useState('');
 
   // Debounce search term to avoid excessive filtering
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  // Fetch leagues on component mount
-  useEffect(() => {
-    const fetchLeagues = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const response = await apiService.getAllLeagues();
-        setLeagues(response.leagues || []);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to fetch leagues');
-        console.error('Error fetching leagues:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const {
+    data: leaguesResponse,
+    isLoading,
+    error,
+    refetch
+  } = useQuery({
+    queryKey: ['leagues'],
+    queryFn: apiService.getAllLeagues,
+    staleTime: 30 * 60 * 1000, // 30 minutes
+    gcTime: 60 * 60 * 1000, // 1 hour
+  });
 
-    fetchLeagues();
-  }, []);
+  const leagues = useMemo(() => leaguesResponse?.leagues || [], [leaguesResponse]);
 
   const availableSports = useMemo(() => {
     const sports = leagues.map(league => league.strSport);
@@ -97,7 +101,7 @@ function App() {
   }, [leagues, debouncedSearchTerm, selectedSport]);
 
   const handleRetry = () => {
-    window.location.reload();
+    refetch();
   };
 
   return (
@@ -125,28 +129,25 @@ function App() {
 
         <Container maxWidth="lg" sx={{ py: 4 }}>
           <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
-            <Stack 
-              direction={{ xs: 'column', md: 'row' }} 
-              spacing={2}
-              alignItems="stretch"
-            >
-              <Box sx={{ flex: 2 }}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={8}>
                 <SearchBar
                   searchTerm={searchTerm}
                   onSearchChange={setSearchTerm}
                   placeholder="Search leagues by name..."
                 />
-              </Box>
-              <Box sx={{ flex: 1 }}>
+              </Grid>
+              <Grid item xs={12} md={4}>
                 <SportFilter
                   selectedSport={selectedSport}
                   onSportChange={setSelectedSport}
                   sports={availableSports}
                 />
-              </Box>
-            </Stack>
+              </Grid>
+            </Grid>
           </Paper>
 
+          {/* Results Info */}
           {!isLoading && !error && (
             <Box sx={{ textAlign: 'center', mb: 2 }}>
               <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
@@ -160,7 +161,7 @@ function App() {
           {error && (
             <Paper elevation={2} sx={{ p: 4, textAlign: 'center' }}>
               <Alert severity="error" sx={{ mb: 2 }}>
-                {error}
+                {error instanceof Error ? error.message : 'Failed to fetch leagues. Please check your internet connection and try again.'}
               </Alert>
               <Button variant="contained" onClick={handleRetry}>
                 Try Again
@@ -178,6 +179,15 @@ function App() {
         </Container>
       </Box>
     </ThemeProvider>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SportsApp />
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
   );
 }
 
